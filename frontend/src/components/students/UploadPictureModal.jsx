@@ -11,12 +11,16 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, Trash2 } from "lucide-react";
+
+const MAX_SIZE = 2 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function UploadPictureModal({ student, onClose, onSuccess }) {
   const [uploadFile, setUploadFile] = useState(null);
   const [uploadPreview, setUploadPreview] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [isStartingCamera, setIsStartingCamera] = useState(false);
@@ -49,7 +53,6 @@ export function UploadPictureModal({ student, onClose, onSuccess }) {
 
   useEffect(() => {
     if (!isCameraOpen || !videoRef.current || !streamRef.current) return;
-
     const video = videoRef.current;
     video.srcObject = streamRef.current;
     video.muted = true;
@@ -89,8 +92,6 @@ export function UploadPictureModal({ student, onClose, onSuccess }) {
   };
 
   const capturePhoto = () => {
-    // TODO(actividad): Completar captura desde webcam y convertir canvas -> File.
-    // Pista: usa canvas.toBlob y crea un File para reutilizar el mismo flujo de subida.
     if (!videoRef.current) return;
     const video = videoRef.current;
     if (!video.videoWidth || !video.videoHeight) return;
@@ -104,13 +105,9 @@ export function UploadPictureModal({ student, onClose, onSuccess }) {
 
     canvas.toBlob((blob) => {
       if (!blob) return;
-
-      // TODO(actividad): construir el archivo capturado y actualizar estados.
-      // const file = new File([blob], "camera-capture.jpg", { type: "image/jpeg" });
-      // setUploadFile(file);
-      // setUploadPreview(URL.createObjectURL(file));
-
-      setUploadError("TODO: completar guardado de captura desde webcam.");
+      const file = new File([blob], "camera-capture.jpg", { type: "image/jpeg" });
+      setUploadFile(file);
+      setUploadPreview(URL.createObjectURL(file));
       stopCamera();
     }, "image/jpeg", 0.9);
   };
@@ -124,9 +121,16 @@ export function UploadPictureModal({ student, onClose, onSuccess }) {
     const file = e.target.files[0];
     if (!file) return;
 
-    // TODO(actividad): agregar validaciones basicas (tipo y tamano maximo).
-    // Ejemplos sugeridos: image/jpeg, image/png y un limite de 2MB.
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setUploadError("Tipo de archivo no permitido. Usa JPEG, PNG o WEBP.");
+      return;
+    }
+    if (file.size > MAX_SIZE) {
+      setUploadError("El archivo supera el tamaño máximo de 2MB.");
+      return;
+    }
 
+    setUploadError("");
     setUploadFile(file);
     setUploadPreview(URL.createObjectURL(file));
   };
@@ -136,20 +140,32 @@ export function UploadPictureModal({ student, onClose, onSuccess }) {
     try {
       setIsUploading(true);
       setUploadError("");
-
-      // TODO(actividad): mejorar manejo de estado y errores durante el submit.
-      // Debe consumir studentsService.uploadPicture y cerrar modal en exito.
       const updated = await studentsService.uploadPicture(student.id, uploadFile);
       onSuccess(updated);
       handleClose();
     } catch (err) {
-      setUploadError(
-        err?.message || "Error al subir la imagen. Completa la implementacion pendiente."
-      );
+      setUploadError(err?.response?.data?.detail || err?.message || "Error al subir la imagen.");
     } finally {
       setIsUploading(false);
     }
   };
+
+  const handleDelete = async () => {
+    try {
+      setIsDeleting(true);
+      setUploadError("");
+      const updated = await studentsService.deletePicture(student.id);
+      setUploadPreview(null);
+      setUploadFile(null);
+      onSuccess(updated);
+    } catch (err) {
+      setUploadError(err?.response?.data?.detail || err?.message || "Error al borrar la imagen.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const hasCurrentPicture = student?.profile_picture && !uploadFile;
 
   return (
     <Dialog open={!!student} onOpenChange={(open) => { if (!open) handleClose(); }}>
@@ -163,11 +179,23 @@ export function UploadPictureModal({ student, onClose, onSuccess }) {
 
         <div className="flex flex-col items-center gap-4 py-2">
           {uploadPreview ? (
-            <img
-              src={uploadPreview}
-              alt="Vista previa"
-              className="h-32 w-32 rounded-full object-cover border"
-            />
+            <div className="relative">
+              <img
+                src={uploadPreview}
+                alt="Vista previa"
+                className="h-32 w-32 rounded-full object-cover border"
+              />
+              {hasCurrentPicture && (
+                <button
+                  onClick={handleDelete}
+                  disabled={isDeleting}
+                  className="absolute -top-1 -right-1 bg-red-500 hover:bg-red-600 text-white rounded-full p-1 transition-colors"
+                  title="Borrar foto"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
           ) : (
             <div className="h-32 w-32 rounded-full bg-gray-100 flex items-center justify-center text-gray-400">
               <ImagePlus className="h-10 w-10" />

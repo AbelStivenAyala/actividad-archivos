@@ -76,10 +76,12 @@ export default function StudentsPage() {
   };
 
   const handlePictureSuccess = (updated) => {
-    // TODO(actividad): actualizar el estado local para reflejar la nueva foto
-    // Pista: reemplaza el estudiante actualizado dentro de `students` usando su id.
-    console.log("TODO: actualizar listado con estudiante modificado", updated);
-  };
+  setStudents((prevStudents) =>
+    prevStudents.map((s) => (s.id === updated.id ? { ...s, ...updated } : s))
+  );
+  setSuccess("Foto de perfil actualizada correctamente");
+  setTimeout(() => setSuccess(""), 3000);
+};
 
   const getProfilePictureUrl = (profilePicture) => {
     if (!profilePicture) return null;

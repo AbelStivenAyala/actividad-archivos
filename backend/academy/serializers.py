@@ -8,8 +8,11 @@ class StudentSerializer(serializers.ModelSerializer):
 
 class StudentPictureSerializer(serializers.ModelSerializer):
     def validate_profile_picture(self, value):
-        # TODO(actividad): Implementar validaciones de archivo (tamano y tipo MIME).
-        # Ejemplo: permitir image/jpeg e image/png y limitar a 2MB.
+        allowed_types = ['image/jpeg', 'image/png', 'image/webp']
+        if value.content_type not in allowed_types:
+            raise serializers.ValidationError('Tipo de archivo no permitido.')
+        if value.size > 2 * 1024 * 1024:
+            raise serializers.ValidationError('El archivo supera el tamaño máximo de 2MB.')
         return value
 
     class Meta:
